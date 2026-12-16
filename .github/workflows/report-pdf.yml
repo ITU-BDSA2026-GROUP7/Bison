@@ -1,0 +1,33 @@
+name: Report PDF
+
+on:
+  push:
+    paths:
+      - "docs/**"
+      - ".github/workflows/report-pdf.yml"
+  workflow_dispatch: # adds a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install pandoc and LaTeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc texlive-latex-recommended lmodern
+
+      - name: Build PDF
+        run: |
+          cd docs
+          pandoc report.md -o preview.pdf
+
+      - name: Upload PDF
+        uses: actions/upload-artifact@v7
+        with:
+          path: docs/preview.pdf
+          archive: false # upload the PDF itself, not a zip
