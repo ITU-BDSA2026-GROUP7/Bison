@@ -1,204 +1,243 @@
 ---
 title: "Bison Project Report"
 subtitle: "Analysis, Design and Software Architecture, ITU, 2026"
-author: "Group [no]"
+author: "Group 7"
+date: "December 2026"
 numbersections: true
 toc: true
+geometry: margin=2.5cm
 header-includes:
-  - \usepackage{float}
-  - \floatplacement{figure}{H}
+- \usepackage{float}
+- \floatplacement{figure}{H}
 ---
 
 <!--
 Comments like this one do not show up in the PDF.
-Text in [square brackets] must be replaced.
-
-Checklist before hand-in:
-- [ ] Name, ITU ID and GitHub handle for every group member
-- [ ] Short, precise sentences without fluff
-- [ ] Spell- and grammar-checked
-- [ ] All diagrams made in Visual Paradigm Community Edition
-- [ ] All illustrations legible in the PDF
-- [ ] Diagram sources and PDF exports in docs/diagrams
-- [ ] Image files used in the report in docs/images
-- [ ] Source code suitably documented in-code
-- [ ] PDF named 2026_itubdsa_group_<no>_report.pdf and handed in on LearnIT
-- [ ] Deployed system kept running until end of third week of January 2027
 
 Build the PDF from the repository root:
-  cd docs
-  pandoc report.md -o 2026_itubdsa_group_<no>_report.pdf
+cd docs
+pandoc report.md -o 2026_itubdsa_group_7_report.pdf
 -->
 
 \newpage
 
 # Group members {.unnumbered}
 
-| Name     | ITU ID     | GitHub handle |
-|----------|------------|---------------|
-| [Name 1] | [ITU ID 1] | [handle 1]    |
-| [Name 2] | [ITU ID 2] | [handle 2]    |
-| [Name 3] | [ITU ID 3] | [handle 3]    |
-| [Name 4] | [ITU ID 4] | [handle 4]    |
-| [Name 5] | [ITU ID 5] | [handle 5]    |
+| Name                | ITU ID | GitHub handle |
+|---------------------|--------|---------------|
+| Abdallah Alhamedi   | aalh   | Abiated       |
+| Eskild Kristiansen  | eskk   | Eskild1258    |
+| Frederik Nordentoft | fnor   | FranmanV2     |
+| Markus Wu           | mwuu   | Tagrende      |
+| Storm Tang Holbek   | stoh   | BareStorm     |
 
 # Design and architecture
 
 ## Domain model
 
-<!-- Must be correct and complete. If you use ASP.NET Identity, show it. -->
-
 ![Domain model of Bison](images/domain_model.png){ width=100% }
 
-[Short description of the entities and their relations.]
+An `Author` is our user. It inherits from ASP.NET Core Identity's `IdentityUser<int>`, which gives it an id, a user name, an email and a password hash. `Author` only adds a display name.
+
+An `Author` creates `Post`s and casts `Vote`s. `Post` is abstract and has three kinds: `Observation`, `Comment` and `Proposal`. `Post` and `Vote` both inherit from `AuthoredEntity`, so each of them has an id and a time stamp. A `Post` has a text and counts its up- and downvotes. A `Vote` belongs to one `Post` and has a direction: `true` is an upvote and `false` is a downvote.
+
+`Comment`s and `Proposal`s are always made on one `Observation`, and they cannot exist without it. An `Observation` can identify the observed creature with a `Taxon`, or leave it open ("Don't know"). A `Proposal` always suggests a `Taxon`. Many observations and proposals can point to the same taxon. Taxa form a hierarchy: a `Taxon` has at most one parent and any number of children.
+
+An `Observation` can have a picture. A picture must be licensed under one of the Creative Commons licenses in `CreativeCommonsLicense`.
 
 ## Architecture — In the small
 
-<!-- Show the layers of your onion architecture and which code is in which layer. -->
+![Onion architecture of the code base](images/architecture_small.png){ width=90% }
 
-![Onion architecture of the code base](images/architecture_small.png){ width=100% }
+The code follows an onion architecture with four layers. Dependencies only point inwards.
 
-[Short description of each layer and the direction of dependencies.]
+1. **Domain core** (`Bison.Core`). The entities in `Bison.Core.Domain`, the data transfer objects in `Bison.Core.DTO`, and the taxon filter, which is specified and verified in Dafny and compiled to C#. This layer does not depend on any other layer.
+2. **Repositories and persistence** (`Bison.Infrastructure.Repositories` and `Bison.Infrastructure.Persistence`). The repositories read and write data through Entity Framework Core. `BisonDBContext` maps the domain entities to the SQLite database. The repositories return DTOs, not entities.
+3. **Services** (`Bison.Infrastructure.Services`). The application logic, for example paging, voting rules, and collecting or deleting a user's data. Services only talk to repositories.
+4. **UI, startup and tests**. The web application `Bison.Razor` with its Razor pages, the seeding of the database in `Bison.Infrastructure.Data`, and the test projects `Bison.Razor.Tests` and `Bison.Razor.E2E.Tests`.
+
+The page models in `Bison.Razor` only call services. They never use a repository or the database directly.
 
 ## Architecture of deployed application
 
-<!-- Show the server component and where it is deployed, a client component,
-     and how the two communicate. -->
-
 ![Architecture of the deployed application](images/architecture_deployed.png){ width=100% }
 
-[Short description of client, server, hosting and communication.]
+Bison is a server-side rendered web application. The client is a web browser. The server is the ASP.NET Core 8 application `Bison.Razor`. It runs on Azure App Service under the name `bdsagroup7bison` at <https://bdsagroup7bison.azurewebsites.net>. The App Service runs on Linux in the region France Central, on the Free F1 plan.
+
+**Communication.** The browser sends HTTPS requests. The server answers with HTML pages rendered by Razor Pages. Forms (new observation, comment, proposal, vote, forget me) are sent as POST requests. Razor Pages adds and checks an anti-forgery token on each form. After login, the browser sends an authentication cookie with every request. The App Service setting "HTTPS Only" is on, so Azure redirects HTTP to HTTPS before a request reaches the application. The application also redirects HTTP to HTTPS itself, and outside development it sends an HSTS header.
+
+**Data.** The server stores all data in a SQLite database through Entity Framework Core. The path of the database file comes from the environment variable `BISON_EF_DBPATH`. If the variable is not set, the file `bison-ef.db` is placed in the temporary folder. The database is created and seeded when the application starts. Uploaded pictures are stored as files in `wwwroot/uploads/observations`. The database only stores the path of each picture.
+
+**External services.** GitHub is the second way to log in, through OAuth. The browser is sent to GitHub to log in and returns to the callback `/signin-github`. Bison has two GitHub OAuth applications: one for local development and one for the deployed application. The client id and client secret of the deployed application are stored as application settings in Azure App Service. They are not in the repository.
 
 ## User activities
 
-<!-- The illustrations must match the actual behaviour of the application. -->
-
 ### Non-authorized user
 
-<!-- Start at the first page shown. Show everything this user can do. -->
+![User journey before authentication](images/activity_unauthorized.png){ height=60% }
 
-![User journey before authentication](images/activity_unauthorized.png){ width=100% }
+A non-authorized user starts at the root endpoint `/`. There is no page at `/`, so the server redirects to `/obs`. This page shows the public timeline with all observations, newest first. The timeline is split into pages, and the user can filter it by taxon. From the timeline, the user can open one observation at `/ob/{id}` and read its comments and proposals, or open the timeline of one author at `/obs/{author}`.
 
-[Short description.]
+The navigation bar shows "Public Observations", "Register" and "Login". The user can register with an email and a password. The user can log in with an email and a password, or with GitHub. If registration or login fails, the page shows an error message and the user can try again.
+
+A non-authorized user can only read. The forms for observations, comments, proposals and votes are not shown. If the user sends such a request anyway, or opens `/aboutme` directly, the server redirects them to the login page.
 
 ### Authenticated user
 
-<!-- Show what a user can do after authentication. -->
+![User journey after authentication](images/activity_authorized.png){ height=65% }
 
-![User journey after authentication](images/activity_authorized.png){ width=100% }
+After login, the user is sent back to the public timeline. The navigation bar now shows "My Observations", "Public Observations", "about me" and "Logout".
 
-[Short description.]
+On the public timeline, the user can share an observation. The user writes what they saw and picks a taxon from a list, or "Don't know". The user can also upload a picture, which must have a Creative Commons license. On an observation page, the user can write a comment, or make a proposal that suggests a taxon and explains why. The user can upvote or downvote observations, comments and proposals. If an input is not valid, the page shows an error message and nothing is saved.
+
+"My Observations" shows the user's own timeline. "about me" shows all data Bison stores about the user: personal data, external logins, observations, comments, proposals and votes. From there, the user can press "Forget me!". On the next page the user chooses whether to keep or delete their observations. Kept observations stay online, but now show "deleted user" as author. After confirming, the account is deleted and the user is logged out. "Logout" ends the session and sends the user back to the public timeline.
 
 ## Sequence of functionality/calls through Bison
 
-<!-- UML sequence diagram. Start with an HTTP request from an unauthorized user
-     to the root endpoint and end with the completely rendered page returned to
-     the user. Include all kinds of calls and responses (HTTP, C# and others). -->
-
 ![Sequence of calls for a request to the root endpoint](images/sequence_root.png){ width=100% }
 
-[Short description.]
+The sequence starts when a non-authorized user opens Bison in a browser. The browser sends `GET /` over HTTPS.
+
+The request goes through the ASP.NET Core middleware pipeline: HTTPS redirection, static files, routing, authentication and authorization. The request has no authentication cookie, so the user is anonymous. There is no page at `/`. `Program.cs` maps `/` to a redirect, so the server answers `302 Found` with the location `/obs`.
+
+The browser then sends `GET /obs`. Routing selects the Razor page `Public`, and ASP.NET Core creates a `PublicModel`. Dependency injection gives the page model its services. The services get their repositories, and the repositories share one `BisonDBContext` for the request.
+
+`PublicModel.OnGet` calls `LoadTimeline`. It first calls `TaxonService.GetTaxa`, which calls `TaxonRepository.GetTaxa`. The taxa fill the filter list. Then it calls `ObservationService.GetObservations(1)`. A page holds 32 observations, so the service asks `PostRepository.GetObservations(0, 33)` for one extra row. If 33 rows come back, there is a next page.
+
+The repositories build LINQ queries on `BisonDBContext`. EF Core translates each query to SQL and sends it to the SQLite database. SQLite returns the rows, and EF Core maps them to DTOs. The services turn the DTOs into view models, and `ObservationService` returns an `ObservationPage` to the page model.
+
+The page model returns a page result. Razor renders `Public.cshtml` inside `_Layout.cshtml`. Because the user is anonymous, the layout shows the links "Public Observations", "Register" and "Login", and no form for new observations. The server answers `200 OK` with the complete HTML page. Finally, the browser requests the CSS file, the icon and the images, which the server sends from `wwwroot`.
 
 ## Own feature
 
-<!-- The feature you chose in week 13. Focus on interactions with other features,
-     and use it to show your development process and CI/CD scripts. -->
+**Feature.** For our own feature, we chose votes: users can upvote posts they like and downvote posts they dislike. A post is an observation, a comment or a proposal.
 
-**Feature.** [Which feature you chose.]
+**Implementation.** We added the entity `Vote`. Like a post, it inherits from `AuthoredEntity`, so it has an author and a time stamp. A `Vote` also stores the id of the post it is on, and a boolean `Direction`: `true` is an upvote and `false` is a downvote. Every vote is stored in the database. We added the counters `UpVotes` and `DownVotes` to `Post`. They change when a vote is cast or removed, and the UI shows them next to each post. `VoteRepository` stores, removes and looks up votes, and refuses to store a second vote by the same user on the same post. `VoteService` passes the calls on from the page models. The page models decide what a click on a vote button means, which gives these rules:
 
-**Implementation.** [How you implemented it.]
+- A user can vote at most once on the same post.
+- Voting again in the same direction removes the earlier vote.
+- A user cannot vote in the opposite direction while their earlier vote exists. The page then shows an error message.
 
-**Interaction with other features.** [What it affects and depends on.]
+**Interaction with other features.** Votes depend on Bison's core features: there are no votes without authors and posts. Because a vote belongs to an author, it is personal data. We therefore added a user's votes to the "about me" page. Voting itself is only possible for logged-in users, so it also depends on authentication.
 
-**Development process and CI/CD.** [Issue, branch, pull request, review, workflows.]
+**Development process and CI/CD.** We created issue #127 for the feature. It was implemented on the branch `feature/votes` and merged through pull request #126. The build and test workflow ran on the pull request, and all checks passed before the merge. Another group member then reviewed the code with the author in person, and pull request #126 was merged into `main`. The merge to `main` started the deployment workflow, which ran the tests again and deployed the new version to Azure.
 
 # Process
 
 ## Build, test, release, and deployment
 
-<!-- UML activity diagram of the flow of activities in your GitHub Actions
-     workflows. -->
+![Build, test, release and deployment in GitHub Actions](images/activity_cicd.png){ height=72% }
 
-![Build, test, release and deployment in GitHub Actions](images/activity_cicd.png){ width=100% }
+Bison uses GitHub Actions. Two workflows build and test the code, and one of them also deploys it. Two smaller workflows label new issues (`project-mgmt.yml`) and build a preview PDF of this report (`report-pdf.yml`).
 
-[Briefly describe how the application is built, tested, released and deployed.]
+**Build and test (`build_and_test.yml`).** It runs on every push to `main` and on every pull request to `main`. It does the following:
+
+1. Check out the repository and install .NET 8.
+2. Restore the dependencies, the Dafny tool and the Z3 solver.
+3. Verify the Dafny specification of the taxon filter.
+4. Build the solution.
+5. Install the Chromium browser for Playwright.
+6. Run all tests: unit tests, integration tests and end-to-end tests.
+
+A failing step marks the pull request as failed. The workflow uses dummy GitHub OAuth values, so the application can start in CI without real secrets.
+
+**Deployment (`main_bdsagroup7bison.yml`).** It runs on every push to `main` and can also be started by hand. It has two jobs:
+
+1. `build`: build `Bison.Razor` in release mode, run the tests in `Bison.Razor.Tests`, publish the application, and upload it as an artifact.
+2. `deploy`: starts only if the build job succeeded and the branch is `main`. It downloads the artifact, logs in to Azure, and deploys to the production slot of the App Service `bdsagroup7bison`.
+
+Because deploy depends on build, a failing test stops the deployment. The end-to-end tests are not part of this workflow. They run in the build and test workflow on the pull request, before the merge.
+
+**Authentication to Azure.** The workflow logs in with OpenID Connect through the `azure/login` action. It uses a federated credential, so GitHub gets a short-lived token. No Azure password or client secret is stored in GitHub. The identity has the role *Website Contributor* on the App Service.
+
+**Release.** Bison has two git tags, `v-test` and `v1.0.0-test`. Both point to the same commit from the early command-line phase of the project. The web application has no separate release step: every change that is merged to `main` and passes the tests is released by deploying it to Azure.
 
 ## Team work
 
-<!-- Take the screenshot right before hand-in. -->
-
 ![Project board right before hand-in](images/project_board.png){ width=100% }
 
-**Unresolved tasks.** [Missing features or incomplete functionality.]
+**Unresolved tasks.** All planned features are implemented, but two tasks about votes are still open on our project board:
+
+- **Switching a vote (#128).** Users can upvote and downvote observations, comments and proposals, but they cannot switch directly from one to the other. If they try, the application shows an error message. They must first remove their vote by clicking the same button again, and then vote the other way.
+- **UI and end-to-end tests for voting (#129).** Our unit tests cover casting a vote and rejecting duplicate or opposite votes. Removing a vote is not tested, and no UI or end-to-end test covers voting. Errors in the vote buttons or counters could therefore go unnoticed.
 
 ### From issue to merge
 
-![Flow from new issue to merge into main](images/activity_issue_flow.png){ width=100% }
+![Flow from new issue to merge into main](images/activity_issue_flow.png){ height=60% }
 
-[Briefly describe how an issue is created, developed, reviewed and merged.]
+Our issues are based on the weekly project assignments. The tasks of a week are divided between the group members, and each member creates an issue for their part. The title is a user story, and the description lists the acceptance criteria. When an issue is opened, the workflow `project-mgmt.yml` labels it `enhancement`.
+
+The developer works on a separate branch and opens a pull request to `main`. The build and test workflow runs on the pull request. If a check fails, the developer fixes the problem and updates the pull request. When all checks pass, another group member reviews the work against the acceptance criteria. We did the reviews in person, together with the developer, and not through GitHub's review feature. Therefore our pull requests show no reviews on GitHub. If a criterion is not fulfilled, the developer fixes it and the loop starts again. If all criteria are fulfilled, the pull request is merged into `main`.
 
 ## How to make *Bison* work locally
 
-<!-- Examiners must know exactly what to do, in which order, and what they should
-     see. Test these steps on a clean machine. Include any secrets or
-     configuration needed, for example for authentication. -->
-
-Prerequisites: [.NET SDK version and other tools.]
+Prerequisites: the .NET 8 SDK and Git. PowerShell (`pwsh`) is only needed for the end-to-end tests.
 
 1. Clone the repository:
 
-   ```bash
-   git clone https://github.com/[organization]/[repository].git
-   cd [repository]
-   ```
+    ```bash
+    git clone https://github.com/ITU-BDSA2026-GROUP7/Bison.git
+    cd Bison
+    ```
 
-2. Configure the application:
+2. Configure GitHub login. Bison reads a GitHub OAuth client id and client secret at startup, and it does not start without them. They are not in the repository. Store them as user secrets:
 
-   ```bash
-   [configuration commands, or remove this step]
-   ```
+    ```bash
+    cd src/Bison.Razor
+    dotnet user-secrets set "authentication:github:clientId" "<client id>"
+    dotnet user-secrets set "authentication:github:clientSecret" "<client secret>"
+    ```
 
-3. Run the application:
+    Any values let the application start. To log in with GitHub, use the client id and secret of a GitHub OAuth app with the callback URL `http://localhost:5273/signin-github`.
 
-   ```bash
-   dotnet run --project [path/to/web/project]
-   ```
+3. Run the application from the folder `src/Bison.Razor`:
 
-4. Open [http://localhost:port] in a browser. You should see [expected result].
+    ```bash
+    dotnet run
+    ```
+
+    The first start takes a little longer, because the SQLite database is created and filled with seed data. By default the database file `bison-ef.db` is placed in the temporary folder. To use another file, set the environment variable `BISON_EF_DBPATH`.
+
+4. Open <http://localhost:5273> in a browser. You are redirected to `/obs` and should see the public timeline with the seeded observations. You can log in with one of the two seeded users: `edka@itu.dk` with the password `123456`, or `debloh@itu.dk` with the password `password`.
 
 ## How to run test suite locally
 
-<!-- Assume the repository is already cloned. List every step, for example
-     installing Playwright browsers or starting the application first. -->
+Run all commands from the root of the repository. The user secrets from the previous section must be set, because the integration tests start the application.
 
 ```bash
-[setup commands]
+dotnet build
+pwsh test/Bison.Razor.E2E.Tests/bin/Debug/net8.0/playwright.ps1 install chromium
 dotnet test
 ```
 
+`dotnet build` also creates the Playwright script that installs Chromium. Installing Chromium is only needed once. You do not need to start the application first. The integration tests start it in memory, and the end-to-end tests start it themselves on a free port with a new SQLite file and their own dummy GitHub values.
+
 | Kind of test | What it tests | Location |
 |--------------|---------------|----------|
-| [Unit]       | [ ]           | [path]   |
-| [Integration]| [ ]           | [path]   |
-| [End-to-end] | [ ]           | [path]   |
+| Unit | The repositories, each test against a fresh in-memory SQLite database: `AuthorRepositoryTests`, `PostRepositoryTests`, `VoteRepositoryTests`, `ForgetMeRepositoryTests` | `test/Bison.Razor.Tests` |
+| Integration | The whole application, started in memory with `WebApplicationFactory` and called with real HTTP requests: login, making observations, the "about me" page and the timelines (`LoginTests`, `MakeObservationTests`, `AboutMePageTests`, `TimelineApiTests`) | `test/Bison.Razor.Tests` |
+| End-to-end | The real application in a headless Chromium browser controlled by Playwright: observations, comments and proposals, pictures, and accessibility against WCAG 2.1 A and AA with axe-core | `test/Bison.Razor.E2E.Tests` |
 
 # Ethics
 
 ## License
 
-We chose the [license name] license for our software.
+We chose the MIT license for our software. The license text is in the file `LICENSE` in the root of the repository.
+
+The Creative Commons licenses in Bison are a separate matter. Users choose one for each picture they upload, and they do not apply to our source code. The file `TaxonFilterWithRuntime.cs` in `src/Bison.Core/Dafny/Generated` is generated by the Dafny compiler from our `.dfy` specification. It was not written by an LLM.
 
 ## LLMs, ChatGPT, CoPilot, and others
 
-<!-- If you did not use any LLM, state that and delete the rest. -->
+**LLMs used.** GitHub Copilot in Visual Studio Code, ChatGPT (the newest free model), Claude Sonnet 5.5 and Claude Opus 5.5.
 
-**LLMs used.** [Names of the tools and models.]
+**When and how.** We used LLMs throughout development, mainly to write code, and also to explain errors and suggest fixes. Each group member used the tools individually. We specified a task by describing the issue and its acceptance criteria, and by pointing to the existing code it had to fit into. <!-- TODO: check that this describes how you specified your prompts. --> The diagrams in this report were made in Visual Paradigm with help from Claude Code. With the permission of our teachers, we also used Claude to help write and edit parts of this report.
 
-**When and how.** [What they were used for.]
+The course asked us to register LLMs as co-authors of the commits with generated code. We did not do this for most of the project. The git history therefore does not show which commits contain LLM-generated code, and we cannot reliably reconstruct it. This section is our main record of LLM use.
 
-**Validation.** [How you checked the generated code.]
+**Validation.** We read code generated by an LLM before we committed it. Our CI workflows run on every pull request and every push to `main`. They verify the Dafny specification, build the solution, and run the unit, integration and end-to-end tests. The deployment workflow runs the unit and integration tests before it deploys. We also tested changes by hand in the running application.
 
-**Helpfulness.** [To what degree the responses were helpful.]
+**Helpfulness.** The LLMs were most useful for boilerplate and repetitive code. They produced working page models, Razor pages, repository and service methods, and tests. Because the generated code followed our existing structure, we could use most of it with small changes.
 
-**Effect on speed.** [Whether development became faster or slower.]
+**Effect on speed.** Development was faster with LLMs. We saved time because we did not have to look up how to solve each specific problem. Reviewing and fixing generated code cost some time, but less than writing the code by hand.
 
+**Reflection.** The LLMs also helped us learn. When they explained an error or a piece of generated code, we understood ASP.NET Core and Entity Framework Core better than from the error message alone. At the same time, our work shifted from writing code to reading and validating it. We spent more time on review than we expected, because generated code can look correct without being correct. We learned that an LLM does not remove the need to understand the code: we are still responsible for every line we merge.
