@@ -137,7 +137,7 @@ The page model returns a page result. Razor renders `Public.cshtml` inside `_Lay
 
 **Interaction with other features.** Votes depend on Bison's core features: there are no votes without authors and posts. Because a vote belongs to an author, it is personal data. We therefore added a user's votes to the "about me" page. Voting itself is only possible for logged-in users, so it also depends on authentication. When a user uses "Forget me!", their votes are deleted together with their account. The vote counters on the posts are not changed, so they still count the deleted votes, but no longer show who cast them.
 
-**Development process and CI/CD.** The feature was implemented on the branch `feature/votes` and merged through pull request #126. The build and test workflow ran on the pull request, and all checks passed. Another group member reviewed the code together with the author in person, and the author then merged pull request #126 into `main`. The merge started the deployment workflow, which ran the tests again and deployed the new version to Azure. We created issue #127 for the feature only after the merge, so that it is also tracked on our project board.
+**Development process and CI/CD.** We created issue #127 for the feature. The feature was implemented on the branch `feature/votes` and merged through pull request #126. The build and test workflow ran on the pull request, and all checks passed. Another group member reviewed the code together with the author in person, and the author then merged pull request #126 into `main`. The merge started the deployment workflow, which ran the tests again and deployed the new version to Azure.
 
 # Process
 
