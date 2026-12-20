@@ -10,6 +10,7 @@ papersize: a4
 header-includes:
 - \usepackage{float}
 - \floatplacement{figure}{H}
+- \sloppy
 - \usepackage{pdflscape}
 - \newcommand{\blandscape}{\begin{landscape}}
 - \newcommand{\elandscape}{\end{landscape}}
@@ -229,7 +230,7 @@ dotnet test
 `dotnet build` also creates the Playwright script that installs Chromium. Installing Chromium is only needed once. You do not need to start the application first. The integration tests start it in memory, and the end-to-end tests start it themselves on a free port with a new SQLite file and their own dummy GitHub values.
 
 | Kind of test | What it tests | Location |
-|--------------|---------------|----------|
+|----------|--------------------|---------------|
 | Unit | The repositories, each test against a fresh in-memory SQLite database: `AuthorRepositoryTests`, `PostRepositoryTests`, `VoteRepositoryTests`, `ForgetMeRepositoryTests` | `test/Bison.Razor.Tests` |
 | Integration | The whole application, started in memory with `WebApplicationFactory` and called with real HTTP requests: login, making observations, the "about me" page and the timelines (`LoginTests`, `MakeObservationTests`, `AboutMePageTests`, `TimelineApiTests`) | `test/Bison.Razor.Tests` |
 | End-to-end | The real application in a headless Chromium browser controlled by Playwright: observations, comments and proposals, pictures, and accessibility against WCAG 2.1 A and AA with axe-core | `test/Bison.Razor.E2E.Tests` |
