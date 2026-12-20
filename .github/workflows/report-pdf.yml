@@ -24,10 +24,10 @@ jobs:
       - name: Build PDF
         run: |
           cd docs
-          pandoc report.md -o preview.pdf
+          pandoc report.md -o 2026_itubdsa_group_7_report.pdf
 
       - name: Upload PDF
         uses: actions/upload-artifact@v7
         with:
-          path: docs/preview.pdf
+          path: docs/2026_itubdsa_group_7_report.pdf
           archive: false # upload the PDF itself, not a zip
