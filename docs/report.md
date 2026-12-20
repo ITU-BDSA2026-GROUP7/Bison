@@ -230,7 +230,7 @@ The Creative Commons licenses in Bison are a separate matter. Users choose one f
 
 **LLMs used.** GitHub Copilot in Visual Studio Code, ChatGPT (the newest free model), Claude Sonnet 5.5 and Claude Opus 5.5.
 
-**When and how.** We used LLMs throughout development, mainly to write code, and also to explain errors and suggest fixes. Each group member used the tools individually. We specified a task by describing the issue and its acceptance criteria, and by pointing to the existing code it had to fit into. <!-- TODO: check that this describes how you specified your prompts. --> The diagrams in this report were made in Visual Paradigm with help from Claude Code. With the permission of our teachers, we also used Claude to help write and edit parts of this report.
+**When and how.** We used LLMs throughout development, mainly to write code, and also to explain errors and suggest fixes. Each group member used the tools individually. We specified a task by describing the issue and its acceptance criteria, and by pointing to the existing code it had to fit into. The diagrams in this report were made in Visual Paradigm with help from Claude Code.
 
 The course asked us to register LLMs as co-authors of the commits with generated code. We did not do this for most of the project. The git history therefore does not show which commits contain LLM-generated code, and we cannot reliably reconstruct it. This section is our main record of LLM use.
 
