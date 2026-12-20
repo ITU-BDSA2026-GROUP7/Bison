@@ -11,9 +11,6 @@ header-includes:
 - \usepackage{float}
 - \floatplacement{figure}{H}
 - \setlength{\emergencystretch}{6em}
-- \usepackage{pdflscape}
-- \newcommand{\blandscape}{\begin{landscape}}
-- \newcommand{\elandscape}{\end{landscape}}
 ---
 
 <!--
@@ -40,19 +37,15 @@ pandoc report.md -o 2026_itubdsa_group_7_report.pdf
 
 ## Domain model
 
-An `Author` is our user. It inherits from ASP.NET Core Identity's `IdentityUser<int>`, which gives it an id, a user name, an email and a password hash. `Author` only adds a display name.
+![Domain model of Bison](images/domain_model.png){ width=17cm }
 
-An `Author` creates `Post`s and casts `Vote`s. `Post` is abstract and has three kinds: `Observation`, `Comment` and `Proposal`. `Post` and `Vote` both inherit from `AuthoredEntity`, so each of them has an id and a time stamp. A `Post` has a text and counts its up- and downvotes. A `Vote` belongs to one `Post` and has a direction: `true` is an upvote and `false` is a downvote.
+An `Author` is our user. It inherits from ASP.NET Core Identity's `IdentityUser<int>`, which gives it an id, a user name, an email and a password hash. `Author` only adds a display name. The diagram shows only the most important attributes.
+
+An `Author` creates `Post`s and casts `Vote`s. `Post` is abstract and has three kinds: `Observation`, `Comment` and `Proposal`. Each post and each vote has a time stamp. In the code, `Post` and `Vote` share the base class `AuthoredEntity`, which holds their id, time stamp and author. The diagram leaves this base class out to keep it simple. A `Post` has a text and counts its up- and downvotes. A `Vote` belongs to one `Post` and has a direction: `true` is an upvote and `false` is a downvote.
 
 `Comment`s and `Proposal`s are always made on one `Observation`, and they cannot exist without it. An `Observation` can identify the observed creature with a `Taxon`, or leave it open ("Don't know"). A `Proposal` always suggests a `Taxon`. Many observations and proposals can point to the same taxon. Taxa form a hierarchy: a `Taxon` has at most one parent and any number of children.
 
-An `Observation` can have a picture. A picture must be licensed under one of the Creative Commons licenses in `CreativeCommonsLicense`.
-
-\blandscape
-
-![Domain model of Bison](images/domain_model.png){ width=25cm }
-
-\elandscape
+An `Observation` can have a picture. A picture must be licensed under one of the Creative Commons licenses, which are listed in the record `CreativeCommonsLicense`.
 
 ## Architecture — In the small
 
@@ -69,6 +62,8 @@ The page models in `Bison.Razor` only call services. They never use a repository
 
 ## Architecture of deployed application
 
+![Architecture of the deployed application](images/architecture_deployed.png){ width=17cm }
+
 Bison is a server-side rendered web application. The client is a web browser. The server is the ASP.NET Core 8 application `Bison.Razor`. It runs on Azure App Service under the name `bdsagroup7bison` at <https://bdsagroup7bison.azurewebsites.net>. The App Service runs on Linux in the region France Central, on the Free F1 plan.
 
 **Communication.** The browser sends HTTPS requests. The server answers with HTML pages rendered by Razor Pages. Forms (new observation, comment, proposal, vote, forget me) are sent as POST requests. Razor Pages adds and checks an anti-forgery token on each form. After login, the browser sends an authentication cookie with every request. The App Service setting "HTTPS Only" is on, so Azure redirects HTTP to HTTPS before a request reaches the application. The application also redirects HTTP to HTTPS itself, and outside development it sends an HSTS header.
@@ -76,12 +71,6 @@ Bison is a server-side rendered web application. The client is a web browser. Th
 **Data.** The server stores all data in a SQLite database through Entity Framework Core. The path of the database file comes from the environment variable `BISON_EF_DBPATH`. If the variable is not set, the file `bison-ef.db` is placed in the temporary folder. The database is created and seeded when the application starts. Uploaded pictures are stored as files in `wwwroot/uploads/observations`. The database only stores the path of each picture.
 
 **External services.** GitHub is the second way to log in, through OAuth. The browser is sent to GitHub to log in and returns to the callback `/signin-github`. Bison has two GitHub OAuth applications: one for local development and one for the deployed application. The client id and client secret of the deployed application are stored as application settings in Azure App Service. They are not in the repository.
-
-\blandscape
-
-![Architecture of the deployed application](images/architecture_deployed.png){ width=25cm }
-
-\elandscape
 
 ## User activities
 
@@ -107,6 +96,8 @@ On the public timeline, the user can share an observation. The user writes what 
 
 ## Sequence of functionality/calls through Bison
 
+![Sequence of calls for a request to the root endpoint](images/sequence_root.png){ width=17cm }
+
 The sequence starts when a non-authorized user opens Bison in a browser. The browser sends `GET /` over HTTPS.
 
 The request goes through the ASP.NET Core middleware pipeline: HTTPS redirection, static files, routing, authentication and authorization. The request has no authentication cookie, so the user is anonymous. There is no page at `/`. `Program.cs` maps `/` to a redirect, so the server answers `302 Found` with the location `/obs`.
@@ -118,12 +109,6 @@ The method `PublicModel.OnGet` calls `LoadTimeline`. To fill the filter list, `L
 The repositories build LINQ queries on `BisonDBContext`. EF Core translates each query to SQL and sends it to the SQLite database. SQLite returns the rows, and EF Core maps them to DTOs. The services turn the DTOs into view models, and `ObservationService` returns an `ObservationPage` to the page model.
 
 The page model returns a page result. Razor renders `Public.cshtml` inside `_Layout.cshtml`. Because the user is anonymous, the layout shows the links "Public Observations", "Register" and "Login", and no form for new observations. The server answers `200 OK` with the complete HTML page. Finally, the browser requests the CSS file, the icon and the images, which the server sends from `wwwroot`.
-
-\blandscape
-
-![Sequence of calls for a request to the root endpoint](images/sequence_root.png){ width=25cm }
-
-\elandscape
 
 ## Own feature
 
