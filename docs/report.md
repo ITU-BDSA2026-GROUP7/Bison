@@ -10,7 +10,7 @@ papersize: a4
 header-includes:
 - \usepackage{float}
 - \floatplacement{figure}{H}
-- \sloppy
+- \setlength{\emergencystretch}{6em}
 - \usepackage{pdflscape}
 - \newcommand{\blandscape}{\begin{landscape}}
 - \newcommand{\elandscape}{\end{landscape}}
@@ -61,7 +61,7 @@ An `Observation` can have a picture. A picture must be licensed under one of the
 The code follows an onion architecture with four layers. Dependencies only point inwards.
 
 1. **Domain core** (`Bison.Core`). The entities in `Bison.Core.Domain`, the data transfer objects in `Bison.Core.DTO`, and the taxon filter, which is specified and verified in Dafny and compiled to C#. This layer does not depend on any other layer.
-2. **Repositories and persistence** (`Bison.Infrastructure.Repositories` and `Bison.Infrastructure.Persistence`). The repositories read and write data through Entity Framework Core. `BisonDBContext` maps the domain entities to the SQLite database. The repositories return DTOs, not entities.
+2. **Repositories and persistence.** The repositories in the namespace `Bison.Infrastructure.Repositories` read and write data through Entity Framework Core. The class `BisonDBContext` in the namespace `Bison.Infrastructure.Persistence` maps the domain entities to the SQLite database. The repositories return DTOs, not entities.
 3. **Services** (`Bison.Infrastructure.Services`). The application logic, for example paging, voting rules, and collecting or deleting a user's data. Services only talk to repositories.
 4. **UI, startup and tests**. The web application `Bison.Razor` with its Razor pages, the seeding of the database in `Bison.Infrastructure.Data`, and the test projects `Bison.Razor.Tests` and `Bison.Razor.E2E.Tests`.
 
@@ -113,7 +113,7 @@ The request goes through the ASP.NET Core middleware pipeline: HTTPS redirection
 
 The browser then sends `GET /obs`. Routing selects the Razor page `Public`, and ASP.NET Core creates a `PublicModel`. Dependency injection gives the page model its services. The services get their repositories, and the repositories share one `BisonDBContext` for the request.
 
-`PublicModel.OnGet` calls `LoadTimeline`. It first calls `TaxonService.GetTaxa`, which calls `TaxonRepository.GetTaxa`. The taxa fill the filter list. Then it calls `ObservationService.GetObservations(1)`. A page holds 32 observations, so the service asks `PostRepository.GetObservations(0, 33)` for one extra row. If 33 rows come back, there is a next page.
+The method `PublicModel.OnGet` calls `LoadTimeline`. To fill the filter list, `LoadTimeline` first calls `TaxonService.GetTaxa`, which gets the taxa from `TaxonRepository.GetTaxa`. Then it asks for the first page of observations with `ObservationService.GetObservations(1)`. A page holds 32 observations, so the service asks for one extra row with `PostRepository.GetObservations(0, 33)`. If 33 rows come back, there is a next page.
 
 The repositories build LINQ queries on `BisonDBContext`. EF Core translates each query to SQL and sends it to the SQLite database. SQLite returns the rows, and EF Core maps them to DTOs. The services turn the DTOs into view models, and `ObservationService` returns an `ObservationPage` to the page model.
 
