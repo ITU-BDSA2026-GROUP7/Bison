@@ -5,10 +5,14 @@ author: "Group 7"
 date: "December 2026"
 numbersections: true
 toc: true
-geometry: margin=2.5cm
+geometry: margin=2cm
+papersize: a4
 header-includes:
 - \usepackage{float}
 - \floatplacement{figure}{H}
+- \usepackage{pdflscape}
+- \newcommand{\blandscape}{\begin{landscape}}
+- \newcommand{\elandscape}{\end{landscape}}
 ---
 
 <!--
@@ -35,8 +39,6 @@ pandoc report.md -o 2026_itubdsa_group_7_report.pdf
 
 ## Domain model
 
-![Domain model of Bison](images/domain_model.png){ width=100% }
-
 An `Author` is our user. It inherits from ASP.NET Core Identity's `IdentityUser<int>`, which gives it an id, a user name, an email and a password hash. `Author` only adds a display name.
 
 An `Author` creates `Post`s and casts `Vote`s. `Post` is abstract and has three kinds: `Observation`, `Comment` and `Proposal`. `Post` and `Vote` both inherit from `AuthoredEntity`, so each of them has an id and a time stamp. A `Post` has a text and counts its up- and downvotes. A `Vote` belongs to one `Post` and has a direction: `true` is an upvote and `false` is a downvote.
@@ -45,9 +47,15 @@ An `Author` creates `Post`s and casts `Vote`s. `Post` is abstract and has three 
 
 An `Observation` can have a picture. A picture must be licensed under one of the Creative Commons licenses in `CreativeCommonsLicense`.
 
+\blandscape
+
+![Domain model of Bison](images/domain_model.png){ width=25cm }
+
+\elandscape
+
 ## Architecture — In the small
 
-![Onion architecture of the code base](images/architecture_small.png){ width=90% }
+![Onion architecture of the code base](images/architecture_small.png){ width=17cm }
 
 The code follows an onion architecture with four layers. Dependencies only point inwards.
 
@@ -60,8 +68,6 @@ The page models in `Bison.Razor` only call services. They never use a repository
 
 ## Architecture of deployed application
 
-![Architecture of the deployed application](images/architecture_deployed.png){ width=100% }
-
 Bison is a server-side rendered web application. The client is a web browser. The server is the ASP.NET Core 8 application `Bison.Razor`. It runs on Azure App Service under the name `bdsagroup7bison` at <https://bdsagroup7bison.azurewebsites.net>. The App Service runs on Linux in the region France Central, on the Free F1 plan.
 
 **Communication.** The browser sends HTTPS requests. The server answers with HTML pages rendered by Razor Pages. Forms (new observation, comment, proposal, vote, forget me) are sent as POST requests. Razor Pages adds and checks an anti-forgery token on each form. After login, the browser sends an authentication cookie with every request. The App Service setting "HTTPS Only" is on, so Azure redirects HTTP to HTTPS before a request reaches the application. The application also redirects HTTP to HTTPS itself, and outside development it sends an HSTS header.
@@ -70,11 +76,17 @@ Bison is a server-side rendered web application. The client is a web browser. Th
 
 **External services.** GitHub is the second way to log in, through OAuth. The browser is sent to GitHub to log in and returns to the callback `/signin-github`. Bison has two GitHub OAuth applications: one for local development and one for the deployed application. The client id and client secret of the deployed application are stored as application settings in Azure App Service. They are not in the repository.
 
+\blandscape
+
+![Architecture of the deployed application](images/architecture_deployed.png){ width=25cm }
+
+\elandscape
+
 ## User activities
 
 ### Non-authorized user
 
-![User journey before authentication](images/activity_unauthorized.png){ height=60% }
+![User journey before authentication](images/activity_unauthorized.png){ width=17cm }
 
 A non-authorized user starts at the root endpoint `/`. There is no page at `/`, so the server redirects to `/obs`. This page shows the public timeline with all observations, newest first. The timeline is split into pages, and the user can filter it by taxon. From the timeline, the user can open one observation at `/ob/{id}` and read its comments and proposals, or open the timeline of one author at `/obs/{author}`.
 
@@ -84,7 +96,7 @@ A non-authorized user can only read. The forms for observations, comments, propo
 
 ### Authenticated user
 
-![User journey after authentication](images/activity_authorized.png){ height=65% }
+![User journey after authentication](images/activity_authorized.png){ width=17cm }
 
 After login, the user is sent back to the public timeline. The navigation bar now shows "My Observations", "Public Observations", "about me" and "Logout".
 
@@ -93,8 +105,6 @@ On the public timeline, the user can share an observation. The user writes what 
 "My Observations" shows the user's own timeline. "about me" shows all data Bison stores about the user: personal data, external logins, observations, comments, proposals and votes. From there, the user can press "Forget me!". On the next page the user chooses whether to keep or delete their observations. Kept observations stay online, but now show "deleted user" as author. After confirming, the account is deleted and the user is logged out. "Logout" ends the session and sends the user back to the public timeline.
 
 ## Sequence of functionality/calls through Bison
-
-![Sequence of calls for a request to the root endpoint](images/sequence_root.png){ width=100% }
 
 The sequence starts when a non-authorized user opens Bison in a browser. The browser sends `GET /` over HTTPS.
 
@@ -108,6 +118,12 @@ The repositories build LINQ queries on `BisonDBContext`. EF Core translates each
 
 The page model returns a page result. Razor renders `Public.cshtml` inside `_Layout.cshtml`. Because the user is anonymous, the layout shows the links "Public Observations", "Register" and "Login", and no form for new observations. The server answers `200 OK` with the complete HTML page. Finally, the browser requests the CSS file, the icon and the images, which the server sends from `wwwroot`.
 
+\blandscape
+
+![Sequence of calls for a request to the root endpoint](images/sequence_root.png){ width=25cm }
+
+\elandscape
+
 ## Own feature
 
 **Feature.** For our own feature, we chose votes: users can upvote posts they like and downvote posts they dislike. A post is an observation, a comment or a proposal.
@@ -118,15 +134,15 @@ The page model returns a page result. Razor renders `Public.cshtml` inside `_Lay
 - Voting again in the same direction removes the earlier vote.
 - A user cannot vote in the opposite direction while their earlier vote exists. The page then shows an error message.
 
-**Interaction with other features.** Votes depend on Bison's core features: there are no votes without authors and posts. Because a vote belongs to an author, it is personal data. We therefore added a user's votes to the "about me" page. Voting itself is only possible for logged-in users, so it also depends on authentication.
+**Interaction with other features.** Votes depend on Bison's core features: there are no votes without authors and posts. Because a vote belongs to an author, it is personal data. We therefore added a user's votes to the "about me" page. Voting itself is only possible for logged-in users, so it also depends on authentication. When a user uses "Forget me!", their votes are deleted together with their account. The vote counters on the posts are not changed, so they still count the deleted votes, but no longer show who cast them.
 
-**Development process and CI/CD.** We created issue #127 for the feature. It was implemented on the branch `feature/votes` and merged through pull request #126. The build and test workflow ran on the pull request, and all checks passed before the merge. Another group member then reviewed the code with the author in person, and pull request #126 was merged into `main`. The merge to `main` started the deployment workflow, which ran the tests again and deployed the new version to Azure.
+**Development process and CI/CD.** The feature was implemented on the branch `feature/votes` and merged through pull request #126. The build and test workflow ran on the pull request, and all checks passed. Another group member reviewed the code together with the author in person, and the author then merged pull request #126 into `main`. The merge started the deployment workflow, which ran the tests again and deployed the new version to Azure. We created issue #127 for the feature only after the merge, so that it is also tracked on our project board.
 
 # Process
 
 ## Build, test, release, and deployment
 
-![Build, test, release and deployment in GitHub Actions](images/activity_cicd.png){ height=72% }
+![Build, test, release and deployment in GitHub Actions](images/activity_cicd.png){ width=17cm }
 
 Bison uses GitHub Actions. Two workflows build and test the code, and one of them also deploys it. Two smaller workflows label new issues (`project-mgmt.yml`) and build a preview PDF of this report (`report-pdf.yml`).
 
@@ -154,7 +170,7 @@ Because deploy depends on build, a failing test stops the deployment. The end-to
 
 ## Team work
 
-![Project board right before hand-in](images/project_board.png){ width=100% }
+![Project board right before hand-in](images/project_board.png){ width=17cm }
 
 **Unresolved tasks.** All planned features are implemented, but two tasks about votes are still open on our project board:
 
@@ -163,11 +179,11 @@ Because deploy depends on build, a failing test stops the deployment. The end-to
 
 ### From issue to merge
 
-![Flow from new issue to merge into main](images/activity_issue_flow.png){ height=60% }
+![Flow from new issue to merge into main](images/activity_issue_flow.png){ height=22cm }
 
 Our issues are based on the weekly project assignments. The tasks of a week are divided between the group members, and each member creates an issue for their part. The title is a user story, and the description lists the acceptance criteria. When an issue is opened, the workflow `project-mgmt.yml` labels it `enhancement`.
 
-The developer works on a separate branch and opens a pull request to `main`. The build and test workflow runs on the pull request. If a check fails, the developer fixes the problem and updates the pull request. When all checks pass, another group member reviews the work against the acceptance criteria. We did the reviews in person, together with the developer, and not through GitHub's review feature. Therefore our pull requests show no reviews on GitHub. If a criterion is not fulfilled, the developer fixes it and the loop starts again. If all criteria are fulfilled, the pull request is merged into `main`.
+The developer works on a separate branch and opens a pull request to `main`. The build and test workflow runs on the pull request. If a check fails, the developer fixes the problem and updates the pull request. When all checks pass, another group member reviews the work against the acceptance criteria. We did the reviews in person, together with the developer, and not through GitHub's review feature. Therefore our pull requests show no reviews on GitHub. If a criterion is not fulfilled, the developer fixes it and the loop starts again. If all criteria are fulfilled, the author or the reviewer merges the pull request into `main`.
 
 ## How to make *Bison* work locally
 
